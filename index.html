@@ -1,0 +1,886 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Moto">
+<meta name="theme-color" content="#f2f2f7">
+<title>Moto Tracker</title>
+<style>
+:root{
+  color-scheme: light dark;
+  --bg:#f2f2f7; --surface:#ffffff; --fg:#1c1c1e; --muted:#6e6e73;
+  --line:rgba(60,60,67,.14); --accent:#0a84ff; --ok:#34c759; --rec:#ff3b30;
+  --glass:rgba(255,255,255,.72); --r:20px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#000; --surface:#1c1c1e; --fg:#f2f2f7; --muted:#98989f;
+    --line:rgba(84,84,88,.6); --glass:rgba(28,28,30,.72);
+  }
+}
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0; background:var(--bg); color:var(--fg); overflow-x:hidden;
+  font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased; -webkit-tap-highlight-color:transparent;
+}
+.bar{
+  position:sticky; top:0; z-index:5; display:flex; justify-content:space-between; align-items:center;
+  padding:calc(env(safe-area-inset-top,0px) + 10px) max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));
+  background:var(--glass); -webkit-backdrop-filter:blur(20px) saturate(180%); backdrop-filter:blur(20px) saturate(180%);
+  border-bottom:1px solid var(--line);
+}
+h1{font-size:22px;font-weight:700;margin:0;letter-spacing:-.02em}
+.pills{display:flex;gap:6px}
+.pill{font-size:12px;font-weight:600;padding:4px 9px;border-radius:999px;background:var(--bg);color:var(--muted)}
+.pill.ok{color:var(--ok)} .pill.err{color:var(--rec)}
+.pill.rec{background:var(--rec);color:#fff}
+main{
+  display:grid; gap:12px; max-width:640px; margin:0 auto;
+  padding:14px max(16px,env(safe-area-inset-right,0px)) calc(120px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+}
+.card{background:var(--surface);border-radius:var(--r);padding:14px;min-width:0}
+.label{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+.small{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.map-card{position:relative;padding:0;overflow:hidden;height:46vh;min-height:260px}
+#map{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);pointer-events:none;text-align:center;padding:20px}
+.speed .big{font-size:64px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.05;margin-top:2px}
+.speed .big small{font-size:17px;color:var(--muted);font-weight:500;margin-left:6px;letter-spacing:0}
+#chart{width:100%;height:96px;display:block;touch-action:none;margin-top:8px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.stat .val{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums;margin-top:4px;white-space:nowrap}
+.playback{display:grid;gap:12px}
+input[type=range]{width:100%;margin:0;accent-color:var(--accent)}
+.row{display:flex;align-items:center;gap:10px}
+.between{justify-content:space-between}
+.center{justify-content:center}
+.round{
+  width:58px;height:58px;flex:none;border-radius:50%;border:0;background:var(--accent);color:#fff;
+  font-size:22px;cursor:pointer;transition:transform 100ms ease-out;
+}
+button{font:inherit;cursor:pointer}
+button:active{transform:scale(.97)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.seg{display:flex;background:var(--bg);border-radius:12px;padding:3px;gap:3px}
+.seg button{border:0;background:transparent;color:var(--fg);padding:8px 12px;border-radius:9px;font-weight:600;font-size:14px;transition:transform 100ms ease-out}
+.seg button[aria-pressed="true"]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.link{background:none;border:0;color:var(--accent);font-size:14px;padding:6px 0}
+.link.danger{color:var(--rec)}
+.list-card{padding-bottom:6px}
+#list button{
+  display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;background:none;border:0;
+  border-top:1px solid var(--line);padding:12px 0;color:var(--fg);transition:transform 100ms ease-out;
+}
+#list button:first-child{border-top:0}
+#list button span:first-child{font-weight:600}
+#list .small{text-align:right}
+.dock{
+  position:fixed; left:0; right:0; bottom:0; z-index:5;
+  padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+  background:var(--glass); -webkit-backdrop-filter:blur(20px) saturate(180%); backdrop-filter:blur(20px) saturate(180%);
+  border-top:1px solid var(--line);
+}
+.primary{
+  width:100%;height:56px;border:0;border-radius:16px;background:var(--ok);color:#fff;
+  font-size:18px;font-weight:650;transition:transform 100ms ease-out,background 200ms ease;
+}
+.primary.stop{background:var(--rec)}
+.toast{
+  position:fixed; left:50%; transform:translateX(-50%); z-index:9;
+  top:calc(env(safe-area-inset-top,0px) + 72px); max-width:calc(100% - 32px);
+  background:rgba(0,0,0,.82); color:#fff; padding:10px 16px; border-radius:14px; font-size:14px;
+}
+@media (prefers-reduced-motion: reduce){
+  .round,.seg button,#list button,.primary,button:active{transition:none}
+  button:active{transform:none}
+}
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <h1>Moto</h1>
+  <div class="pills">
+    <span id="gps" class="pill">GPS spento</span>
+    <span id="rec" class="pill rec" hidden>● REC</span>
+  </div>
+</header>
+
+<main>
+  <section class="card map-card" aria-label="Mappa del percorso">
+    <canvas id="map"></canvas>
+    <div id="empty" class="empty">Premi Start per registrare il percorso.<br>Con un percorso salvato puoi trascinare il tracciato per riavvolgerlo.</div>
+  </section>
+
+  <section class="card speed">
+    <div class="label">Velocità</div>
+    <div class="big"><span id="spd">0</span><small>km/h</small></div>
+    <canvas id="chart" aria-label="Grafico velocità"></canvas>
+  </section>
+
+  <section class="stats">
+    <div class="card stat"><div class="label">Distanza</div><div class="val"><span id="dist">0.00</span> km</div></div>
+    <div class="card stat"><div class="label">Tempo</div><div class="val" id="tm">00:00</div></div>
+    <div class="card stat"><div class="label">Max</div><div class="val"><span id="vmax">0</span> km/h</div></div>
+  </section>
+
+  <section id="playback" class="card playback" hidden>
+    <div class="label">Riproduzione</div>
+    <input id="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Posizione nel percorso">
+    <div class="row between small"><span id="tPos">00:00</span><span id="tEnd">00:00</span></div>
+    <div class="row center">
+      <button id="playBtn" class="round" aria-label="Riproduci">▶</button>
+      <div class="seg" id="rates" role="group" aria-label="Velocità di riproduzione">
+        <button type="button" data-r="1" aria-pressed="true">1×</button>
+        <button type="button" data-r="2" aria-pressed="false">2×</button>
+        <button type="button" data-r="4" aria-pressed="false">4×</button>
+        <button type="button" data-r="8" aria-pressed="false">8×</button>
+      </div>
+    </div>
+    <div class="row between">
+      <span id="audioNote" class="small">Audio registrato</span>
+      <button id="exportBtn" class="link" type="button">Esporta video</button>
+      <button id="delBtn" class="link danger" type="button">Elimina</button>
+    </div>
+  </section>
+
+  <section class="card list-card">
+    <div class="label" style="margin-bottom:6px">Percorsi salvati</div>
+    <div id="list"></div>
+  </section>
+</main>
+
+<footer class="dock">
+  <button id="mainBtn" class="primary" type="button">Start</button>
+</footer>
+
+<div id="toast" class="toast" hidden></div>
+
+<script>
+(() => {
+'use strict';
+
+const $ = s => document.querySelector(s);
+const R = 6371000;
+const els = {
+  map:$('#map'), chart:$('#chart'), spd:$('#spd'), dist:$('#dist'), tm:$('#tm'), vmax:$('#vmax'),
+  gps:$('#gps'), rec:$('#rec'), mainBtn:$('#mainBtn'), playback:$('#playback'), scrub:$('#scrub'),
+  tPos:$('#tPos'), tEnd:$('#tEnd'), playBtn:$('#playBtn'), rates:$('#rates'), audioNote:$('#audioNote'),
+  delBtn:$('#delBtn'), exportBtn:$('#exportBtn'), list:$('#list'), empty:$('#empty'), toast:$('#toast')
+};
+
+const audio = new Audio();
+audio.preload = 'auto';
+audio.setAttribute('playsinline', '');
+let audioUrl = null, audioReady = false;
+
+// ---------- helpers ----------
+const fmt = ms => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  return (h ? h + ':' : '') + String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+};
+const kmh = ms => ms * 3.6;
+function hav(a, b){
+  const k = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * k, dLon = (b.lon - a.lon) * k;
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * k) * Math.cos(b.lat * k) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+function speedColor(k){
+  const t = Math.min(k / 140, 1);           // 0 km/h = blu, 140+ km/h = rosso
+  return `hsl(${Math.round(210 - 210 * t)} 85% 52%)`;
+}
+let toastT = 0;
+function toast(msg){
+  els.toast.textContent = msg; els.toast.hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => { els.toast.hidden = true; }, 4500);
+}
+function setGps(text, cls){ els.gps.textContent = text; els.gps.className = 'pill ' + (cls || ''); }
+function setMain(on){
+  els.mainBtn.textContent = on ? 'Stop' : 'Start';
+  els.mainBtn.classList.toggle('stop', on);
+  els.rec.hidden = !on;
+}
+function pickMime(){
+  if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+  return ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(m => MediaRecorder.isTypeSupported(m)) || '';
+}
+
+// ---------- storage (IndexedDB) ----------
+const DB = (() => {
+  let p = null;
+  function open(){
+    if (!p) p = new Promise((res, rej) => {
+      const r = indexedDB.open('moto-tracker', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('sessions', { keyPath: 'id' });
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    return p;
+  }
+  async function run(mode, fn){
+    const db = await open();
+    return new Promise((res, rej) => {
+      const t = db.transaction('sessions', mode);
+      const req = fn(t.objectStore('sessions'));
+      t.oncomplete = () => res(req ? req.result : undefined);
+      t.onerror = () => rej(t.error);
+      t.onabort = () => rej(t.error);
+    });
+  }
+  return {
+    put: s => run('readwrite', st => st.put(s)),
+    all: () => run('readonly', st => st.getAll()),
+    del: id => run('readwrite', st => st.delete(id))
+  };
+})();
+
+// ---------- session model ----------
+// session: {id, start, end, points:[{t,lat,lon,v,acc}], chunks:[Blob], mime, audioOffset, active, dist, max}
+const dur = s => (s && s.points.length) ? Math.max(0, s.end - s.start) : 0;
+
+const cumCache = new WeakMap();
+function cumOf(s){
+  let c = cumCache.get(s);
+  if (!c || c.n !== s.points.length){
+    const arr = new Float64Array(s.points.length);
+    for (let i = 1; i < s.points.length; i++) arr[i] = arr[i - 1] + hav(s.points[i - 1], s.points[i]);
+    c = { n: s.points.length, arr };
+    cumCache.set(s, c);
+  }
+  return c.arr;
+}
+// index of last point with t <= start + r (binary search)
+function indexAt(s, r){
+  const p = s.points; const t = s.start + r;
+  let lo = 0, hi = p.length - 1;
+  while (lo < hi){
+    const mid = (lo + hi + 1) >> 1;
+    if (p[mid].t <= t) lo = mid; else hi = mid - 1;
+  }
+  return lo;
+}
+// interpolated state at relative time r
+function stateAt(s, r){
+  const p = s.points, cum = cumOf(s), i = indexAt(s, r), a = p[i];
+  if (i >= p.length - 1) return { lat:a.lat, lon:a.lon, v:a.v, dist:cum[i] };
+  const b = p[i + 1];
+  const f = Math.min(1, Math.max(0, (s.start + r - a.t) / ((b.t - a.t) || 1)));
+  return {
+    lat: a.lat + (b.lat - a.lat) * f,
+    lon: a.lon + (b.lon - a.lon) * f,
+    v:   a.v + (b.v - a.v) * f,
+    dist: cum[i] + (cum[i + 1] - cum[i]) * f
+  };
+}
+
+// ---------- state ----------
+let cur = null;            // session shown (live or saved)
+let tracking = null;       // live recording handles
+let wake = null;
+let lastXY = null;         // screen coords of route points (for dragging)
+let mapCache = null;
+let dragging = false, chartDrag = false;
+const play = { pos: 0, playing: false, rate: 1, last: 0 };
+
+// ---------- map drawing ----------
+function sizeCanvas(c){
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)){
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  }
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w, h };
+}
+// equirectangular fit of the whole route into the canvas
+function fitView(s, W, H){
+  let a = 90, b = -90, c = 180, d = -180;
+  for (const q of s.points){
+    if (q.lat < a) a = q.lat; if (q.lat > b) b = q.lat;
+    if (q.lon < c) c = q.lon; if (q.lon > d) d = q.lon;
+  }
+  const cosL = Math.cos(((a + b) / 2) * Math.PI / 180);
+  const pad = 28;
+  const spanX = Math.max((d - c) * cosL, 1e-6), spanY = Math.max(b - a, 1e-6);
+  const k = Math.min((W - 2 * pad) / spanX, (H - 2 * pad) / spanY);
+  const offX = pad + ((W - 2 * pad) - spanX * k) / 2;
+  const offY = pad + ((H - 2 * pad) - spanY * k) / 2;
+  return (lat, lon) => [offX + (lon - c) * cosL * k, H - (offY + (lat - a) * k)];
+}
+function drawMap(s, r){
+  const { ctx, w, h } = sizeCanvas(els.map);
+  ctx.clearRect(0, 0, w, h);
+  lastXY = null;
+  if (!s || s.points.length < 2) return;
+
+  const P = s.points, n = P.length;
+  let mc = mapCache;
+  if (!mc || mc.s !== s || mc.n !== n || mc.w !== w || mc.h !== h){
+    const to = fitView(s, w, h);
+    const xy = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++){ const [x, y] = to(P[i].lat, P[i].lon); xy[2*i] = x; xy[2*i+1] = y; }
+    mc = mapCache = { s, n, w, h, to, xy };
+  }
+  const xy = mc.xy;
+  lastXY = xy;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+
+  // whole route, faint
+  ctx.beginPath(); ctx.moveTo(xy[0], xy[1]);
+  for (let i = 1; i < n; i++) ctx.lineTo(xy[2*i], xy[2*i+1]);
+  ctx.strokeStyle = 'rgba(142,142,147,.45)'; ctx.lineWidth = 4; ctx.stroke();
+
+  // travelled part, coloured by speed (8 bins of 20 km/h)
+  const last = s.active ? n - 1 : indexAt(s, r);
+  const bins = Array.from({ length: 8 }, () => new Path2D());
+  for (let i = 0; i < last; i++){
+    const b = Math.min(7, Math.floor(kmh((P[i].v + P[i+1].v) / 2) / 20));
+    bins[b].moveTo(xy[2*i], xy[2*i+1]);
+    bins[b].lineTo(xy[2*i+2], xy[2*i+3]);
+  }
+  ctx.lineWidth = 5;
+  bins.forEach((path, b) => { ctx.strokeStyle = speedColor((b + .5) * 20); ctx.stroke(path); });
+
+  const dot = (x, y, col, rad) => { ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); };
+  dot(xy[0], xy[1], '#34c759', 6);                       // start
+  if (!s.active) dot(xy[2*(n-1)], xy[2*(n-1)+1], '#ff3b30', 6); // end
+
+  let cx, cy;
+  if (s.active){ cx = xy[2*(n-1)]; cy = xy[2*(n-1)+1]; }
+  else { const st = stateAt(s, r); [cx, cy] = mc.to(st.lat, st.lon); }
+  dot(cx, cy, '#ffffff', 10);
+  dot(cx, cy, '#0a84ff', 7);
+}
+function nearestRoutePoint(e){
+  const rc = els.map.getBoundingClientRect();
+  const x = e.clientX - rc.left, y = e.clientY - rc.top;
+  let best = 0, bd = Infinity;
+  for (let i = 0; i < lastXY.length; i += 2){
+    const dx = lastXY[i] - x, dy = lastXY[i+1] - y, d = dx*dx + dy*dy;
+    if (d < bd){ bd = d; best = i / 2; }
+  }
+  return best;
+}
+
+// ---------- speed chart ----------
+function drawChart(s, r){
+  const { ctx, w, h } = sizeCanvas(els.chart);
+  ctx.clearRect(0, 0, w, h);
+  if (!s || s.points.length < 2) return;
+  const P = s.points, T = Math.max(1, dur(s));
+  const X = rel => rel / T * w;
+  let vm = 0; for (const q of P) if (q.v > vm) vm = q.v;
+  vm = Math.max(kmh(vm), 30) * 1.1;
+  const Y = v => h - 6 - (kmh(v) / vm) * (h - 12);
+  const step = Math.max(1, Math.ceil(P.length / 400));
+  const L = P[P.length - 1];
+  const trace = () => {
+    ctx.beginPath();
+    for (let i = 0; i < P.length; i += step){
+      const x = X(P[i].t - s.start), y = Y(P[i].v);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.lineTo(X(L.t - s.start), Y(L.v));
+  };
+  trace(); ctx.strokeStyle = '#0a84ff'; ctx.lineWidth = 2; ctx.stroke();
+  trace(); ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath();
+  ctx.fillStyle = 'rgba(10,132,255,.16)'; ctx.fill();
+
+  const rr = Math.min(Math.max(r, 0), T);
+  const cx = X(rr), cy = Y(stateAt(s, rr).v);
+  ctx.strokeStyle = 'rgba(142,142,147,.7)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, h); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2); ctx.fillStyle = '#0a84ff'; ctx.fill();
+}
+
+// ---------- render loop ----------
+let rafId = 0;
+function render(){
+  const s = cur, has = !!(s && s.points.length), live = !!(s && s.active);
+  const r = live ? dur(s) : play.pos;
+  drawMap(has ? s : null, r);
+  drawChart(has ? s : null, r);
+  els.empty.hidden = has;
+
+  if (!has){
+    els.spd.textContent = '0'; els.dist.textContent = '0.00';
+    els.tm.textContent = '00:00'; els.vmax.textContent = '0';
+  } else {
+    const st = stateAt(s, r);
+    let v = st.v;
+    if (live){ // smooth the live readout over the last 3 fixes
+      const n = Math.min(3, s.points.length); v = 0;
+      for (let i = s.points.length - n; i < s.points.length; i++) v += s.points[i].v;
+      v /= n;
+    }
+    els.spd.textContent = Math.round(kmh(v));
+    els.dist.textContent = (st.dist / 1000).toFixed(2);
+    els.tm.textContent = fmt(live ? Date.now() - s.start : r);
+    els.vmax.textContent = Math.round(kmh(s.max || 0));
+  }
+
+  if (has && !live){
+    const d = dur(s);
+    if (document.activeElement !== els.scrub) els.scrub.value = d ? Math.round(play.pos / d * 1000) : 0;
+    els.tPos.textContent = fmt(play.pos);
+    els.tEnd.textContent = fmt(d);
+  }
+  els.playBtn.textContent = play.playing ? '❚❚' : '▶';
+  els.playBtn.setAttribute('aria-label', play.playing ? 'Pausa' : 'Riproduci');
+  els.audioNote.textContent = audioReady
+    ? (play.rate > 2 ? 'Audio silenziato sopra 2×' : 'Audio registrato')
+    : 'Nessun audio per questo percorso';
+}
+function requestRender(){ if (!rafId) rafId = requestAnimationFrame(frame); }
+function frame(now){
+  rafId = 0;
+  if (play.playing && cur && !cur.active){
+    play.pos += (now - play.last) * play.rate;
+    play.last = now;
+    const d = dur(cur);
+    if (play.pos >= d){ play.pos = d; setPlaying(false); }
+    else syncAudio(false);
+  }
+  render();
+  if (play.playing) requestRender();
+}
+
+// ---------- playback ----------
+function syncAudio(force){
+  if (!audioReady || !cur) return;
+  audio.muted = play.rate > 2;               // above 2x the sound is unintelligible
+  audio.playbackRate = Math.min(play.rate, 2);
+  const ap = (play.pos - cur.audioOffset) / 1000;
+  if (ap < 0){ if (!audio.paused) audio.pause(); return; }
+  if (Math.abs(audio.currentTime - ap) > 0.35){
+    try { audio.currentTime = ap; } catch (e) {}
+  }
+  if (play.playing && audio.paused) audio.play().catch(() => {});
+}
+function setPlaying(on){
+  play.playing = on;
+  if (on){
+    if (cur && play.pos >= dur(cur)) play.pos = 0;
+    play.last = performance.now();
+    syncAudio(true);
+    requestRender();
+  } else if (audioReady){
+    audio.pause();
+  }
+  render();
+}
+function seek(r){
+  if (!cur || cur.active) return;
+  play.pos = Math.max(0, Math.min(dur(cur), r));
+  if (!play.playing) syncAudio(false);
+  render();
+}
+function setAudio(s){
+  if (audioUrl){ URL.revokeObjectURL(audioUrl); audioUrl = null; }
+  audioReady = false;
+  audio.pause();
+  audio.removeAttribute('src');
+  audio.load();
+  if (s.chunks && s.chunks.length){
+    audioUrl = URL.createObjectURL(new Blob(s.chunks, { type: s.mime || 'audio/mp4' }));
+    audio.src = audioUrl;
+    audioReady = true;
+  }
+}
+function openSession(s){
+  setPlaying(false);
+  cur = s; play.pos = 0; play.rate = 1; setRateButtons();
+  setAudio(s);
+  els.playback.hidden = !!s.active || s.points.length < 2;
+  render();
+}
+function setRateButtons(){
+  els.rates.querySelectorAll('button').forEach(b =>
+    b.setAttribute('aria-pressed', String(Number(b.dataset.r) === play.rate)));
+}
+
+// ---------- recording ----------
+async function startTracking(){
+  if (!navigator.geolocation){ toast('Questo browser non supporta la posizione.'); return; }
+  setPlaying(false);
+  const s = { id: String(Date.now()), start: Date.now(), end: Date.now(), points: [], chunks: [],
+              mime: '', audioOffset: 0, active: true, dist: 0, max: 0 };
+  cur = s; play.pos = 0;
+  setAudio({ chunks: [] });
+  els.playback.hidden = true;
+  setMain(true);
+  tracking = { watchId: null, timer: 0, recorder: null, stream: null };
+  tracking.watchId = navigator.geolocation.watchPosition(onFix, onGeoErr,
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  keepAwake();
+  let n = 0;
+  tracking.timer = setInterval(() => {
+    render();
+    if (++n % 15 === 0 && cur) DB.put(cur).catch(() => {});  // autosave every ~15 s
+  }, 1000);
+  render();
+
+  let stream = null;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  } catch (e){
+    toast('Microfono non disponibile: registro solo il percorso.');
+  }
+  if (!tracking){ if (stream) stream.getTracks().forEach(t => t.stop()); return; }  // stopped while asking
+  if (stream){
+    try {
+      const mime = pickMime();
+      const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      s.mime = rec.mimeType || mime || 'audio/mp4';
+      rec.ondataavailable = e => { if (e.data && e.data.size) s.chunks.push(e.data); };
+      s.audioOffset = Date.now() - s.start;
+      rec.start(5000);
+      tracking.recorder = rec;
+      tracking.stream = stream;
+    } catch (e){
+      stream.getTracks().forEach(t => t.stop());
+      toast('Registrazione audio non supportata: registro solo il percorso.');
+    }
+  }
+}
+function onFix(p){
+  if (!tracking || !cur) return;
+  const { latitude: lat, longitude: lon, accuracy: acc, speed } = p.coords;
+  const t = p.timestamp || Date.now();
+  if (acc > 50){ setGps('segnale debole', 'err'); return; }
+  setGps('GPS ok', 'ok');
+  const s = cur, last = s.points[s.points.length - 1];
+  const pt = { t, lat, lon, acc: Math.round(acc), v: 0 };
+  if (last){
+    const d = hav(last, pt), dt = (t - last.t) / 1000;
+    if (d < 3 && dt < 3) return;                       // ignore jitter while stationary
+    s.dist += d;
+    pt.v = (typeof speed === 'number' && speed >= 0) ? speed : (dt > 0 ? d / dt : 0);
+  }
+  s.points.push(pt);
+  if (pt.v > s.max) s.max = pt.v;
+  s.end = t;
+  requestRender();
+}
+function onGeoErr(err){
+  if (err.code === 1){
+    setGps('GPS negato', 'err');
+    toast('Permesso posizione negato. Controlla le impostazioni di Safari per questo sito.');
+  } else if (err.code === 3){
+    setGps('nessun segnale', 'err');
+  } else {
+    setGps('errore GPS', 'err');
+  }
+}
+async function stopTracking(){
+  const tr = tracking; if (!tr) return;
+  tracking = null;
+  if (tr.watchId != null) navigator.geolocation.clearWatch(tr.watchId);
+  clearInterval(tr.timer);
+  if (tr.recorder && tr.recorder.state !== 'inactive'){
+    await new Promise(res => { tr.recorder.addEventListener('stop', res, { once: true }); tr.recorder.stop(); });
+  }
+  if (tr.stream) tr.stream.getTracks().forEach(t => t.stop());
+  releaseWake();
+  setMain(false);
+  setGps('GPS spento');
+  const s = cur;
+  s.active = false;
+  s.end = s.points.length ? s.points[s.points.length - 1].t : s.start;
+  if (s.points.length < 2){
+    toast('Percorso troppo corto, non salvato.');
+    cur = null; render(); refreshList(); return;
+  }
+  await DB.put(s);
+  await refreshList();
+  openSession(s);
+}
+
+// ---------- screen wake lock ----------
+async function keepAwake(){
+  try { if ('wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+function releaseWake(){ if (wake){ wake.release().catch(() => {}); wake = null; } }
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden'){ hiddenAt = Date.now(); return; }
+  if (tracking){
+    if (!wake) keepAwake();
+    if (hiddenAt && Date.now() - hiddenAt > 10000)
+      toast('Ti sei allontanato dall\'app: il tracciamento potrebbe aver perso dei punti.');
+  }
+  hiddenAt = 0;
+});
+
+// ---------- saved list ----------
+async function refreshList(){
+  let all = [];
+  try { all = ((await DB.all()) || []).filter(s => !s.active); } catch (e) {}
+  all.sort((a, b) => b.start - a.start);
+  els.list.textContent = '';
+  if (!all.length){
+    const p = document.createElement('p');
+    p.className = 'small'; p.style.margin = '6px 0 10px';
+    p.textContent = 'Nessun percorso salvato.';
+    els.list.append(p);
+    return;
+  }
+  for (const s of all){
+    const b = document.createElement('button');
+    b.type = 'button';
+    const a = document.createElement('span');
+    a.textContent = new Date(s.start).toLocaleString('it-IT', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const c = document.createElement('span');
+    c.className = 'small';
+    c.textContent = `${(s.dist / 1000).toFixed(1)} km · ${fmt(s.end - s.start)}` + (s.chunks && s.chunks.length ? ' · audio' : '');
+    b.append(a, c);
+    b.addEventListener('click', () => {
+      if (tracking){ toast('Ferma prima il tracciamento.'); return; }
+      openSession(s);
+    });
+    els.list.append(b);
+  }
+}
+
+// ---------- video export ----------
+// Renders the route animation to a 1280x720 canvas in real time and records
+// it together with the session audio (when the playback rate is 2x or less).
+let exporting = false;
+let audioCtx = null, audioDest = null;
+function pickVideoMime(){
+  if (!window.MediaRecorder) return '';
+  return ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+    .find(m => MediaRecorder.isTypeSupported(m)) || '';
+}
+function drawVideoFrame(ctx, W, H, s, r){
+  const FONT = '-apple-system, BlinkMacSystemFont, system-ui, sans-serif';
+  ctx.fillStyle = '#0b0d10';
+  ctx.fillRect(0, 0, W, H);
+
+  const mh = Math.round(H * 0.7);
+  const P = s.points, n = P.length;
+  const to = fitView(s, W, mh);
+  const xy = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++){ const [x, y] = to(P[i].lat, P[i].lon); xy[2*i] = x; xy[2*i+1] = y; }
+
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, 0, W, mh); ctx.clip();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(xy[0], xy[1]);
+  for (let i = 1; i < n; i++) ctx.lineTo(xy[2*i], xy[2*i+1]);
+  ctx.strokeStyle = 'rgba(142,142,147,.4)'; ctx.lineWidth = 5; ctx.stroke();
+
+  const last = indexAt(s, r);
+  const bins = Array.from({ length: 8 }, () => new Path2D());
+  for (let i = 0; i < last; i++){
+    const b = Math.min(7, Math.floor(kmh((P[i].v + P[i+1].v) / 2) / 20));
+    bins[b].moveTo(xy[2*i], xy[2*i+1]);
+    bins[b].lineTo(xy[2*i+2], xy[2*i+3]);
+  }
+  ctx.lineWidth = 7;
+  bins.forEach((path, b) => { ctx.strokeStyle = speedColor((b + .5) * 20); ctx.stroke(path); });
+
+  const dot = (x, y, col, rad) => { ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); };
+  dot(xy[0], xy[1], '#34c759', 9);
+  dot(xy[2*(n-1)], xy[2*(n-1)+1], '#ff3b30', 9);
+  const st = stateAt(s, r);
+  const [cx, cy] = to(st.lat, st.lon);
+  dot(cx, cy, '#ffffff', 16);
+  dot(cx, cy, '#0a84ff', 11);
+  ctx.restore();
+
+  // readouts under the map
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `700 ${Math.round(H * 0.14)}px ${FONT}`;
+  const numTxt = String(Math.round(kmh(st.v)));
+  ctx.fillText(numTxt, W * 0.05, mh + H * 0.2);
+  const numW = ctx.measureText(numTxt).width;
+  ctx.font = `500 ${Math.round(H * 0.04)}px ${FONT}`;
+  ctx.fillStyle = 'rgba(255,255,255,.6)';
+  ctx.fillText('km/h', W * 0.05 + numW + 12, mh + H * 0.2);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `600 ${Math.round(H * 0.055)}px ${FONT}`;
+  ctx.fillText(`${(st.dist / 1000).toFixed(2)} km`, W * 0.95, mh + H * 0.11);
+  ctx.fillText(fmt(r), W * 0.95, mh + H * 0.2);
+
+  ctx.textAlign = 'left';
+  ctx.font = `400 ${Math.round(H * 0.032)}px ${FONT}`;
+  ctx.fillStyle = 'rgba(255,255,255,.55)';
+  ctx.fillText(new Date(s.start).toLocaleString('it-IT', { dateStyle: 'medium', timeStyle: 'short' }), W * 0.05, mh + H * 0.27);
+}
+async function exportVideo(){
+  if (exporting || !cur || cur.active || cur.points.length < 2) return;
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream){
+    toast('Esportazione video non supportata da questo browser.'); return;
+  }
+  const s = cur, d = dur(s), rate = play.rate, W = 1280, H = 720;
+  const mime = pickVideoMime();
+  exporting = true;
+  setPlaying(false);
+  els.exportBtn.disabled = true;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  const stream = canvas.captureStream(30);
+
+  let withAudio = audioReady && rate <= 2;
+  if (withAudio){
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (!audioDest){
+        audioDest = audioCtx.createMediaStreamDestination();
+        audioCtx.createMediaElementSource(audio).connect(audioDest);
+      }
+      await audioCtx.resume();
+      audioDest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+    } catch (e){ withAudio = false; }
+  }
+
+  const chunks = [];
+  const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+  rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  const stopped = new Promise(res => { rec.onstop = res; });
+  rec.start(1000);
+
+  play.rate = rate;
+  play.pos = 0; play.playing = true; play.last = performance.now();
+  if (!withAudio) audio.pause();
+  else syncAudio(true);
+
+  await new Promise(resolve => {
+    const step = now => {
+      play.pos = Math.min(d, play.pos + (now - play.last) * rate);
+      play.last = now;
+      drawVideoFrame(ctx, W, H, s, play.pos);
+      if (withAudio) syncAudio(false);
+      els.exportBtn.textContent = `Esporto… ${Math.round(play.pos / d * 100)}%`;
+      if (play.pos >= d) resolve(); else requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+
+  play.playing = false;
+  audio.pause();
+  rec.stop();
+  await stopped;
+  stream.getTracks().forEach(t => t.stop());
+
+  const blob = new Blob(chunks, { type: rec.mimeType || mime || 'video/webm' });
+  const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `moto-${new Date(s.start).toISOString().slice(0, 16).replace(/[:T]/g, '-')}.${ext}`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+
+  exporting = false;
+  els.exportBtn.disabled = false;
+  els.exportBtn.textContent = 'Esporta video';
+  play.pos = 0;
+  render();
+  toast(withAudio ? 'Video pronto, con audio.' : 'Video pronto, senza audio (velocità sopra 2×).');
+}
+
+// ---------- events ----------
+els.mainBtn.addEventListener('click', () => { tracking ? stopTracking() : startTracking(); });
+els.playBtn.addEventListener('click', () => {
+  if (!cur || cur.active) return;
+  setPlaying(!play.playing);
+});
+els.scrub.addEventListener('input', () => {
+  if (cur && !cur.active) seek(els.scrub.value / 1000 * dur(cur));
+});
+els.rates.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  play.rate = Number(b.dataset.r);
+  setRateButtons();
+  syncAudio(false);
+  render();
+});
+
+// drag along the route to scrub
+els.map.addEventListener('pointerdown', e => {
+  if (!cur || cur.active || !lastXY) return;
+  els.map.setPointerCapture(e.pointerId);
+  dragging = true;
+  setPlaying(false);
+  seek(cur.points[nearestRoutePoint(e)].t - cur.start);
+});
+els.map.addEventListener('pointermove', e => {
+  if (dragging) seek(cur.points[nearestRoutePoint(e)].t - cur.start);
+});
+// drag along the speed chart to scrub
+function seekFromChart(e){
+  const rc = els.chart.getBoundingClientRect();
+  const f = Math.min(1, Math.max(0, (e.clientX - rc.left) / rc.width));
+  seek(f * dur(cur));
+}
+els.chart.addEventListener('pointerdown', e => {
+  if (!cur || cur.active || cur.points.length < 2) return;
+  els.chart.setPointerCapture(e.pointerId);
+  chartDrag = true;
+  setPlaying(false);
+  seekFromChart(e);
+});
+els.chart.addEventListener('pointermove', e => { if (chartDrag) seekFromChart(e); });
+['pointerup', 'pointercancel'].forEach(type => {
+  window.addEventListener(type, () => { dragging = false; chartDrag = false; });
+});
+
+els.exportBtn.addEventListener('click', exportVideo);
+
+els.delBtn.addEventListener('click', async () => {
+  if (!cur || cur.active) return;
+  if (!confirm('Eliminare questo percorso e il suo audio?')) return;
+  const id = cur.id;
+  setPlaying(false);
+  cur = null; setAudio({ chunks: [] });
+  els.playback.hidden = true;
+  try { await DB.del(id); } catch (e) { toast('Impossibile eliminare il percorso.'); }
+  await refreshList();
+  render();
+});
+
+window.addEventListener('resize', requestRender);
+
+// ---------- start up ----------
+async function init(){
+  try {
+    const all = (await DB.all()) || [];
+    for (const s of all){ // a recording cut short (crash, battery) is kept as a finished session
+      if (s.active){
+        s.active = false;
+        s.end = s.points.length ? s.points[s.points.length - 1].t : s.start;
+        await DB.put(s);
+      }
+    }
+  } catch (e){
+    toast('Archivio non disponibile in questo browser: i percorsi non verranno salvati.');
+  }
+  await refreshList();
+  setRateButtons();
+  render();
+}
+init();
+
+})();
+</script>
+</body>
+</html>
