@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Restyling moto</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Spese moto">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<style>
+:root{--bg:#f2f2f7;--card:#fff;--fg:#1c1c1e;--mut:#6e6e73;--line:#e5e5ea;--acc:#0a6fe0;--ok:#248a3d;--del:#d70015;--fill:#e9e9ee;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--fg:#f5f5f7;--mut:#98989f;--line:#2c2c2e;--acc:#409cff;--ok:#30d158;--del:#ff6961;--fill:#2c2c2e;color-scheme:dark}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.35 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;touch-action:manipulation;
+padding:calc(env(safe-area-inset-top) + 16px) max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 110px) max(16px,env(safe-area-inset-left))}
+main{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1{font-size:34px;letter-spacing:-.02em;margin:8px 0 0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+.card,ul{background:var(--card);border-radius:20px}
+.card{padding:20px}
+.tot{font-size:44px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.lab{color:var(--mut);font-size:13px;margin:0}
+.bar{height:8px;border-radius:8px;background:var(--fill);overflow:hidden;margin:14px 0}
+.bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .35s}
+.two{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
+.seg{display:flex;background:var(--fill);border-radius:11px;padding:2px}
+.seg button{flex:1;padding:7px;border-radius:9px;font-size:14px;font-weight:500}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 4px #0002}
+#list{display:flex;flex-direction:column;gap:14px}
+ul{list-style:none;margin:0;padding:0;overflow:hidden}
+li{display:flex;align-items:center;gap:12px;padding:8px 16px;min-height:56px;border-bottom:1px solid var(--line)}
+li:last-child{border:0;min-height:48px}
+li.head{font-weight:700}
+li.sub{padding-left:40px;font-size:16px}
+.chk{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--line);color:#fff;font-size:16px}
+.done .chk{background:var(--ok);border-color:var(--ok)}
+.nm{flex:1;min-width:0;text-align:left;overflow-wrap:anywhere;align-self:stretch}
+.nm small{display:block;color:var(--mut);font-size:13px;font-weight:400}
+.done .nm>span{color:var(--mut);text-decoration:line-through}
+.pr{flex:none;font-weight:600;font-variant-numeric:tabular-nums;min-height:40px}
+.pr.none{color:var(--acc);font-weight:500}
+.plus{flex:1;text-align:left;color:var(--acc);padding:8px 0 8px 24px}
+.add{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 18px);background:var(--acc);color:#fff;border-radius:30px;padding:15px 28px;font-weight:600;white-space:nowrap;box-shadow:0 8px 24px #0004}
+.tools{display:flex;justify-content:center;gap:24px;color:var(--acc);font-size:15px}
+.tools button{color:var(--acc);padding:8px}
+dialog{border:0;padding:12px 20px calc(env(safe-area-inset-bottom) + 20px);background:var(--card);color:var(--fg);width:100%;max-width:560px;margin:auto auto 0;border-radius:24px 24px 0 0;max-height:92dvh}
+dialog[open]{animation:up .25s ease-out}
+@keyframes up{from{transform:translateY(40%);opacity:0}}
+dialog::backdrop{background:#0006;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+form{display:flex;flex-direction:column;gap:12px}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--line);margin:0 auto}
+label{font-size:13px;color:var(--mut)}
+/* almeno 16px: sotto, iPhone ingrandisce la pagina quando tocchi un campo */
+input{display:block;width:100%;margin-top:4px;padding:13px;border-radius:12px;border:0;background:var(--fill);color:var(--fg);font-size:17px}
+.row{display:flex;gap:8px}
+.row button{flex:1;padding:14px;border-radius:13px;background:var(--fill);font-weight:600}
+.row .save{background:var(--acc);color:#fff}
+.row .del{color:var(--del)}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>La mia moto</h1>
+<section class="card">
+<p class="lab">Totale preventivo</p><div class="tot" id="tot"></div>
+<div class="bar"><i id="fill"></i></div>
+<div class="two"><div><p class="lab">Già speso</p><b id="spent"></b></div><div style="text-align:right"><p class="lab">Da spendere</p><b id="left"></b></div></div>
+<p class="lab" id="miss" style="margin-top:10px"></p>
+</section>
+<div class="seg" id="seg"><button data-f="all" aria-pressed="true">Tutti</button><button data-f="todo" aria-pressed="false">Da comprare</button><button data-f="done" aria-pressed="false">Comprati</button></div>
+<div id="list"></div>
+<div class="tools"><button id="exp">Salva copia</button><button id="imp">Ripristina copia</button><input type="file" id="file" accept=".json,application/json" hidden></div>
+<p class="lab" id="msg" role="status" style="text-align:center"></p>
+</main>
+<button class="add" id="add">+ Nuova sezione</button>
+<dialog id="dlg"><form id="f" novalidate>
+<div class="grab"></div><b id="ttl"></b>
+<label>Nome<input id="n" maxlength="80" autocomplete="off" enterkeyhint="next"></label>
+<label>Prezzo (€)<input id="p" inputmode="decimal" placeholder="es. 120,50" autocomplete="off"></label>
+<label>Negozio o nota<input id="s" maxlength="200" autocomplete="off" enterkeyhint="done"></label>
+<p class="lab" id="err" role="alert" style="color:var(--del)"></p>
+<div class="row"><button type="button" class="del" id="del">Elimina</button><button type="button" id="no">Annulla</button><button class="save">Salva</button></div>
+</form></dialog>
+<script>
+const KEY='restyling-moto-v1',$=id=>document.getElementById(id);
+const eur=v=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR'}).format(v);
+const it=(id,name,price,parent,order,note='')=>({id,name,price,parent,order,note,done:false});
+const START=[it('forc','Forcellone',200,null,1),it('forc-boccole','Boccole',null,'forc',2),it('forc-cusc','Cuscinetti e paraoli',null,'forc',3,'Da verificare sul tuo modello'),it('forc-disco','Disco posteriore',null,'forc',4)];
+let items=START,filter='all',editing=null,parent=null,armed=false;
+try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s))items=s}catch(e){}
+function keep(){try{localStorage.setItem(KEY,JSON.stringify(items));$('msg').textContent=''}catch(e){$('msg').textContent='Il telefono non permette di salvare. Esci dalla navigazione privata.'}render()}
+const sum=a=>a.reduce((t,i)=>t+(Number(i.price)||0),0);
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+function row(i,cls,total){
+  const li=el('li',cls+(i.done?' done':''));
+  const c=el('button','chk',i.done?'✓':'');c.setAttribute('aria-label',(i.done?'Segna da comprare: ':'Segna comprato: ')+i.name);c.onclick=()=>{i.done=!i.done;keep()};
+  const n=el('button','nm');n.append(el('span','',i.name));
+  if(total!=null)n.append(el('small','','Totale sezione '+eur(total)));
+  if(i.note)n.append(el('small','',i.note));
+  const p=el('button','pr'+(i.price==null?' none':''),i.price==null?'Prezzo':eur(i.price));
+  n.onclick=p.onclick=()=>open(i);
+  li.append(c,n,p);return li;
+}
+function render(){
+  const tot=sum(items),sp=sum(items.filter(i=>i.done));
+  $('tot').textContent=eur(tot);$('spent').textContent=eur(sp);$('left').textContent=eur(tot-sp);
+  $('fill').style.width=(tot?sp/tot*100:0)+'%';
+  const m=items.filter(i=>i.price==null).length;
+  $('miss').textContent=m?(m===1?'1 voce senza prezzo':m+' voci senza prezzo'):'';
+  const match=i=>filter==='all'||(filter==='done')===i.done,byOrder=(a,b)=>a.order-b.order,out=[];
+  for(const s of items.filter(i=>!i.parent).sort(byOrder)){
+    const kids=items.filter(i=>i.parent===s.id).sort(byOrder),vis=kids.filter(match);
+    if(!match(s)&&!vis.length)continue;
+    const ul=el('ul'),li=el('li'),b=el('button','plus','+ Aggiungi voce');
+    b.onclick=()=>open(null,s);li.append(b);
+    ul.append(row(s,'head',sum([s,...kids])),...vis.map(k=>row(k,'sub')),li);out.push(ul);
+  }
+  if(!out.length)out.push(el('p','lab','Niente qui.'));
+  $('list').replaceChildren(...out);
+}
+function open(i,sec){
+  editing=i;parent=i?i.parent:sec?sec.id:null;armed=false;
+  $('ttl').textContent=i?'Modifica':sec?'Nuova voce in '+sec.name:'Nuova sezione';
+  $('del').textContent='Elimina';$('del').hidden=!i;$('err').textContent='';
+  $('n').value=i?i.name:'';$('p').value=i&&i.price!=null?String(i.price).replace('.',','):'';$('s').value=i?i.note:'';
+  $('dlg').showModal();
+}
+$('add').onclick=()=>open(null);
+$('no').onclick=()=>$('dlg').close();
+$('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').close()};
+$('del').onclick=()=>{
+  if(!armed){armed=true;$('del').textContent=items.some(x=>x.parent===editing.id)?'Elimina tutto?':'Confermi?';return}
+  items=items.filter(x=>x.id!==editing.id&&x.parent!==editing.id);$('dlg').close();keep();
+};
+$('f').onsubmit=e=>{
+  e.preventDefault();
+  const name=$('n').value.trim();
+  let raw=$('p').value.replace(/[€\s]/g,'');
+  if(raw.includes(','))raw=raw.replace(/\./g,'').replace(',','.');
+  const price=raw===''?null:Number(raw);
+  if(!name){$('err').textContent='Scrivi il nome.';return}
+  if(price!==null&&!(price>=0)){$('err').textContent='Nel prezzo scrivi solo un numero, es. 120,50';return}
+  const data={name,price,note:$('s').value.trim()};
+  if(editing)Object.assign(editing,data);
+  else items.push({id:'p'+Date.now().toString(36),parent,order:Date.now(),done:false,...data});
+  $('dlg').close();keep();
+};
+$('seg').onclick=e=>{const f=e.target.dataset.f;if(!f)return;filter=f;for(const b of $('seg').children)b.setAttribute('aria-pressed',b===e.target);render()};
+$('exp').onclick=async()=>{
+  const file=new File([JSON.stringify(items,null,1)],'spese-moto.json',{type:'application/json'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]})}catch(e){}return}
+  const a=el('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('imp').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+  const f=$('file').files[0];$('file').value='';if(!f)return;
+  try{
+    const d=JSON.parse(await f.text());
+    if(!Array.isArray(d)||!d.every(x=>x&&typeof x.id==='string'&&typeof x.name==='string'&&(x.price===null||x.price>=0)))throw 0;
+    items=d;keep();$('msg').textContent='Copia ripristinata.';
+  }catch(e){$('msg').textContent='Questo file non è una copia valida.'}
+};
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
